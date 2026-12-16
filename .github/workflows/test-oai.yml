@@ -1,0 +1,27 @@
+name: Test JAP OAI connection
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch and validate public metadata
+        run: |
+          python - <<'PY'
+          import urllib.request
+          import xml.etree.ElementTree as ET
+          url = 'https://japksu.com/index.php/jap/oai?verb=ListRecords&metadataPrefix=oai_dc'
+          ns = {'o': 'http://www.openarchives.org/OAI/2.0/'}
+          with urllib.request.urlopen(url, timeout=60) as response:
+              print('HTTP status:', response.status)
+              root = ET.fromstring(response.read())
+          error = root.find('o:error', ns)
+          if error is not None:
+              raise RuntimeError(error.attrib.get('code', '') + ': ' + str(error.text))
+          records = root.findall('o:ListRecords/o:record', ns)
+          assert records, 'No records returned'
+          print('Records on first page:', len(records))
+          print('Connection and XML validation successful')
+          PY
